@@ -13,10 +13,57 @@ namespace OptimizationTools
 		{
 			OptimizeMaterials();
 			OptimizeURPAssets();
+			OptimizePostProcessing();
 			OptimizeSceneLightingAndStaticFlags();
 			AssetDatabase.SaveAssets();
 			AssetDatabase.Refresh();
 			Debug.Log("[RenderingOptimizer] Completed rendering & GPU optimization.");
+		}
+
+		public static void RunPostProcessingOnly()
+		{
+			OptimizePostProcessing();
+			UniversalRenderPipelineAsset pcRp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+			if (pcRp != null)
+			{
+				SerializedObject so = new SerializedObject(pcRp);
+				SetFloat(so, "m_RenderScale", 0.65f); // 1911x1200 on 2940x1846 Retina (Full HD+ with 58% fewer shaded pixels)
+				SetInt(so, "m_AdditionalLightsShadowResolutionTierHigh", 512);
+				SetInt(so, "m_AdditionalLightsShadowResolutionTierMedium", 256);
+				so.ApplyModifiedPropertiesWithoutUndo();
+				EditorUtility.SetDirty(pcRp);
+			}
+			AssetDatabase.SaveAssets();
+			AssetDatabase.Refresh();
+			Debug.Log("[RenderingOptimizer] Completed post-processing & render scale pass.");
+		}
+
+		static void OptimizePostProcessing()
+		{
+			VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/SampleSceneProfile.asset");
+			if (profile == null)
+				return;
+
+			if (profile.TryGet<ScreenSpaceLensFlare>(out var lensFlare))
+			{
+				lensFlare.active = false;
+				EditorUtility.SetDirty(lensFlare);
+				Debug.Log("[RenderingOptimizer] Disabled expensive ScreenSpaceLensFlare post-processing pass.");
+			}
+
+			if (profile.TryGet<Bloom>(out var bloom))
+			{
+				bloom.highQualityFiltering.overrideState = true;
+				bloom.highQualityFiltering.value = false;
+				bloom.downscale.overrideState = true;
+				bloom.downscale.value = BloomDownscaleMode.Quarter;
+				bloom.maxIterations.overrideState = true;
+				bloom.maxIterations.value = 4;
+				EditorUtility.SetDirty(bloom);
+				Debug.Log("[RenderingOptimizer] Optimized Bloom (Quarter downscale, 4 iterations, fast filtering).");
+			}
+
+			EditorUtility.SetDirty(profile);
 		}
 
 		static void OptimizeMaterials()
