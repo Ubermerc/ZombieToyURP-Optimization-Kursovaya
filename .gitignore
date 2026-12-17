@@ -73,3 +73,7 @@ crashlytics-build.properties
 
 # macOS
 .DS_Store
+
+# Unity 6 Profiler captures
+/[Pp]rofilerCaptures/
+/[Pp]rofileAnalyzer/
