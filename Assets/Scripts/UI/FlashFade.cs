@@ -24,7 +24,7 @@ public class FlashFade : MonoBehaviour
 		//Set the image to the desired color (which causes it to appear)
 		image.color = flashColor;
 		//Start the Fade() coroutine
-		StartCoroutine("Fade");
+		StartCoroutine(Fade());
 	}
 
 	//This coroutine fades an image out over time

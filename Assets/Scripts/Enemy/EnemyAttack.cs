@@ -7,6 +7,7 @@ using System.Collections;
 
 public class EnemyAttack : MonoBehaviour
 {
+	static readonly int PlayerDeadHash = Animator.StringToHash("PlayerDead");
 	//We want this to be public, but not in the inspector, so we use [HideInInspector]
 	[HideInInspector] public SlimeDebuff SlimeDebuff;		//Reference to a slime debuff that may prevent attacking
 
@@ -38,8 +39,8 @@ public class EnemyAttack : MonoBehaviour
 		//case the enemy was defeated with a slime debuff still on it)
 		SlimeDebuff = null;
 		canAttack = true;
-		//Start the AttackPlayer coroutine
-		StartCoroutine("AttackPlayer");
+		//Start the AttackPlayer coroutine without string reflection
+		StartCoroutine(AttackPlayer());
 	}
 
 	//When the player enters the trigger collider this is called. In reality, it could be
@@ -51,7 +52,7 @@ public class EnemyAttack : MonoBehaviour
 		//In case other rigidbodies are added to the project, we still want to make sure that the player
 		//is the object that entered this collider. If the game object entering this collider
 		//is the Player value of the GameManager (it's the player)...
-		if(other.transform == GameManager.Instance.Player.transform)
+		if(GameManager.Instance != null && GameManager.Instance.Player != null && other.transform == GameManager.Instance.Player.transform)
 		{
 			//Record that the player is in range
 			playerInRange = true;
@@ -63,7 +64,7 @@ public class EnemyAttack : MonoBehaviour
 	{
 		//If the game object leaving this collider
 		//is the Player value of the GameManager (it's the player)...
-		if(other.transform == GameManager.Instance.Player.transform)
+		if(GameManager.Instance != null && GameManager.Instance.Player != null && other.transform == GameManager.Instance.Player.transform)
 		{
 			//Record that the player is not in range
 			playerInRange = false;
@@ -105,7 +106,7 @@ public class EnemyAttack : MonoBehaviour
 			return true;
 
 		//If the player isn't alive, the enemies have won, trigger the PlayerDead parameter
-		animator.SetTrigger("PlayerDead");
+		animator.SetTrigger(PlayerDeadHash);
 		//Call the Defeated() method, even though the enemies won, we don't want them
 		//running more attack code as it is unnecessary
 		Defeated();

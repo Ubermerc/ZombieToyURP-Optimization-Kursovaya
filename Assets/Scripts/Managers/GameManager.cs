@@ -4,12 +4,15 @@
 //keeps track of the player and the players state, handles all scoring, interfaces with the UI, summons the allies, and 
 //reloads the scene when the player is defeated
 
+using System.Collections;
+using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
+	static readonly int StartHash = Animator.StringToHash("Start");
 	public static GameManager Instance;				//This script, like MouseLocation, has a public static reference to itself to that other scripts
 													//can access it from anywhere without needing to find a reference to it
 
@@ -32,13 +35,18 @@ public class GameManager : MonoBehaviour
 	[SerializeField] AllyManager allyManager;		//A reference to the attached ally manager script
 
 	int score = 0;									//The player's current score
+	readonly StringBuilder scoreBuilder = new StringBuilder(24);
+	WaitForSeconds playerDeathDelay;
 
 	void Awake()
 	{
 		//This is a common approach to handling a class with a reference to itself.
 		//If instance variable doesn't exist, assign this object to it
 		if (Instance == null)
+		{
 			Instance = this;
+			playerDeathDelay = new WaitForSeconds(delayOnPlayerDeath);
+		}
 		//Otherwise, if the instance variable does exist, but it isn't this object, destroy this object.
 		//This is useful so that we cannot have more than one GameManager object in a scene at a time.
 		else if (Instance != this)
@@ -61,9 +69,9 @@ public class GameManager : MonoBehaviour
 		if(enemySpawners != null)
 			enemySpawners.SetActive (true);
 
-		//If the reference to the camera's animator exists, trigger the Start parameter
+		//If the reference to the camera's animator exists, trigger the Start parameter via hash
 		if(cameraAnimator != null)
-			cameraAnimator.SetTrigger("Start");
+			cameraAnimator.SetTrigger(StartHash);
 	}
 
 	//Called from the PlayerHealth script when the player has been defeated
@@ -80,8 +88,13 @@ public class GameManager : MonoBehaviour
 	//Called from the PlayerHealth script when the player is done playing their death animation
 	public void PlayerDeathComplete()
 	{
-		//Call the ReloadScene() method after the set delay
-		Invoke("ReloadScene", delayOnPlayerDeath);
+		StartCoroutine(ReloadSceneAfterDelay());
+	}
+
+	IEnumerator ReloadSceneAfterDelay()
+	{
+		yield return playerDeathDelay;
+		ReloadScene();
 	}
 
 	//Called from the EnemyHealth script when an enemy is defeated
@@ -89,9 +102,13 @@ public class GameManager : MonoBehaviour
 	{
 		//Add points to the player's score
 		score += points;
-		//If the info text UI element exists, update it to say the player's score
+		//Update score text using reusable StringBuilder to minimize string allocations
 		if (infoText != null)
-			infoText.text = "Score: " + score;
+		{
+			scoreBuilder.Length = 0;
+			scoreBuilder.Append("Score: ").Append(score);
+			infoText.text = scoreBuilder.ToString();
+		}
 		//If the ally manager exists, give it some points for the player to spend on an ally
 		if (allyManager != null)
 			allyManager.AddPoints(points);
@@ -110,9 +127,23 @@ public class GameManager : MonoBehaviour
 		{
 			//...set the ally as the target of the enemies...
 			EnemyTarget = ally.transform;
-			//...and call UnsummonAlly() after a set delay
-			Invoke("UnSummonAlly", ally.Duration);
+			//...and unsummon after ally.Duration without string Invoke
+			StartCoroutine(UnSummonAllyAfterDelay(ally.Duration));
 		}
+	}
+
+	WaitForSeconds allyDelay;
+	float cachedAllyDuration = -1f;
+
+	IEnumerator UnSummonAllyAfterDelay(float duration)
+	{
+		if (!Mathf.Approximately(duration, cachedAllyDuration))
+		{
+			cachedAllyDuration = duration;
+			allyDelay = new WaitForSeconds(duration);
+		}
+		yield return allyDelay;
+		UnSummonAlly();
 	}
 
 	//This method removes the ally from the scene

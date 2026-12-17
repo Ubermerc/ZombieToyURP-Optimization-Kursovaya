@@ -3,10 +3,12 @@
 //being defeated (they are just disabled since the game maintains 'pools' or collections of enemies) there is
 //code in place to reset the values of the enemies when they respawn
 
+using System.Collections;
 using UnityEngine;
 
 public class EnemyHealth : MonoBehaviour
 {
+	static readonly int DeadHash = Animator.StringToHash("Dead");
 	[HideInInspector] public EnemySpawner Spawner;		//A Reference to the spawner that created this enemy
 
 	[Header("Health Properties")]
@@ -33,7 +35,20 @@ public class EnemyHealth : MonoBehaviour
 	[SerializeField] bool isInvulnerable;				//Is the enemy immune to all damage?
 
 	int currentHealth;									//Current health amount of enemy
-	bool isSinking;										//Is the enemy currently sinking?
+	WaitForSeconds deathDelay;
+	Coroutine turnOffRoutine;
+	Coroutine sinkRoutine;
+
+	void Awake()
+	{
+		deathDelay = new WaitForSeconds(deathEffectTime);
+		EnemyComponentCache.Register(capsuleCollider, transform, this, enemyMovement, enemyAttack);
+	}
+
+	void OnDestroy()
+	{
+		EnemyComponentCache.Unregister(capsuleCollider, transform);
+	}
 
 	//Reset() defines the default values for properties in the inspector
 	void Reset ()
@@ -52,10 +67,9 @@ public class EnemyHealth : MonoBehaviour
 	//When this game object is enabled...
 	void OnEnable ()
 	{
-		//...reset the health, isSinking, and make the capsule collider solid again (it is 
+		//...reset the health and make the capsule collider solid again (it is 
 		//turned into a trigger so the enemy can sink through the ground)
 		currentHealth = maxHealth;
-		isSinking = false;
 		capsuleCollider.isTrigger = false;
 
 		//If there is an audio source, set the clip to the hurt sound
@@ -63,13 +77,18 @@ public class EnemyHealth : MonoBehaviour
 			audioSource.clip = hurtClip;
 	}
 
-	void Update()
+	void OnDisable()
 	{
-		//If the enemy isn't currently sinking, return
-		if(!isSinking)
-			return;
-		//If the enemy is sinking, move downward along the -Y axis
-		transform.Translate(-Vector3.up * sinkSpeed * Time.deltaTime);
+		if (turnOffRoutine != null)
+		{
+			StopCoroutine(turnOffRoutine);
+			turnOffRoutine = null;
+		}
+		if (sinkRoutine != null)
+		{
+			StopCoroutine(sinkRoutine);
+			sinkRoutine = null;
+		}
 	}
 
 	//This method is called whenever the enemy is damaged by an attack
@@ -102,8 +121,8 @@ public class EnemyHealth : MonoBehaviour
 
 		//Enabled the animator (in case it was disabled by a frost debuff)
 		animator.enabled = true;
-		//Trigger the "Dead" parameter of the animator
-		animator.SetTrigger("Dead");
+		//Trigger the "Dead" parameter of the animator using precomputed hash
+		animator.SetTrigger(DeadHash);
 
 		//If there is an audio source, set its clip to the death sound
 		if(audioSource != null)
@@ -115,22 +134,33 @@ public class EnemyHealth : MonoBehaviour
 
 		//Tell the game manager to give the player some points
 		GameManager.Instance.AddScore(scoreValue);
-		//Call the TurnOff() method after a period of time
-		Invoke("TurnOff", deathEffectTime);
+		//Schedule deactivation without string-based Invoke
+		if (turnOffRoutine != null)
+			StopCoroutine(turnOffRoutine);
+		turnOffRoutine = StartCoroutine(TurnOffAfterDelay());
 	}
 
-	//Called once the enemy's "defeated" effects have finished playing
-	void TurnOff()
+	IEnumerator TurnOffAfterDelay()
 	{
-		//Disable the game object
+		yield return deathDelay;
+		turnOffRoutine = null;
 		gameObject.SetActive(false);
 	}
 
 	// Accessed from an event in the enemy's Death animation
 	public void StartSinking()
 	{
-		//The enemy is now sinking
-		isSinking = true;
+		if (sinkRoutine == null && gameObject.activeInHierarchy)
+			sinkRoutine = StartCoroutine(SinkRoutine());
+	}
+
+	IEnumerator SinkRoutine()
+	{
+		while (true)
+		{
+			transform.Translate(0f, -sinkSpeed * Time.deltaTime, 0f);
+			yield return null;
+		}
 	}
 }
 

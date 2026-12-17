@@ -5,6 +5,8 @@ using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
 {
+	static readonly int IsWalkingHash = Animator.StringToHash("IsWalking");
+
 	[HideInInspector] public Vector3 MoveDirection = Vector3.zero;		//The direction the player should move
 	[HideInInspector] public Vector3 LookDirection = Vector3.forward;	//The direction the player should face
 
@@ -13,6 +15,7 @@ public class PlayerMovement : MonoBehaviour
 	[SerializeField] Rigidbody rigidBody;								//Reference to the rigidbody component
 
 	bool canMove = true;												//Can the player move?
+	bool wasWalking;
 
 	//Reset() defines the default values for properties in the inspector
 	void Reset ()
@@ -37,12 +40,16 @@ public class PlayerMovement : MonoBehaviour
 
 		//Remove any Y value from the desired look direction
 		LookDirection.Set (LookDirection.x, 0, LookDirection.z);
-		//Rotate the player using the MoveRotation() method of its rigidbody component. This rotates the player is a more
-		//physically accurate way than transform.Rotate() does. We also use the LookRotation() method of the Quaternion
-		//class to help use convert our euler angles into a quaternion
-		rigidBody.MoveRotation (Quaternion.LookRotation (LookDirection));
-		//Set the IsWalking paramter of the animator. If the move direction has any magnitude (amount), then the player is walking
-		animator.SetBool ("IsWalking", MoveDirection.sqrMagnitude > 0);
+		if (LookDirection.sqrMagnitude > 0.0001f)
+			rigidBody.MoveRotation (Quaternion.LookRotation (LookDirection));
+
+		//Only update Animator when walking state changes, using precomputed hash
+		bool isWalking = MoveDirection.sqrMagnitude > 0f;
+		if (isWalking != wasWalking)
+		{
+			wasWalking = isWalking;
+			animator.SetBool (IsWalkingHash, isWalking);
+		}
     }
 
 	//Called when the player is defeated

@@ -5,6 +5,7 @@ using UnityEngine.UI;
 
 public class PlayerHealth : MonoBehaviour
 {
+	static readonly int DieHash = Animator.StringToHash("Die");
 	[Header("Health Properties")]
 	[SerializeField] int maxHealth = 100;				//Player's maximum health
 	[SerializeField] AudioClip deathClip = null;		//Sound clip for the player's death
@@ -72,7 +73,7 @@ public class PlayerHealth : MonoBehaviour
 				playerAttack.Defeated();
 
 			//...set the Die parameter in the animator
-			animator.SetTrigger ("Die");
+			animator.SetTrigger (DieHash);
 			//...if there is an audio source, assign the deathclip to it
 			if(audioSource != null)
 				audioSource.clip = deathClip;

@@ -108,10 +108,7 @@ public class FrostAttack : MonoBehaviour
 	//Called when an object enters the arc mesh collider
 	void OnTriggerEnter(Collider other)
 	{
-		//Try to get a reference to an EnemyMovement script from the object that hit the collider
-		EnemyMovement enemy = other.GetComponent<EnemyMovement> ();
-		//If there is no EnemyMovement script, then this isn't an enemy and we should leave the method
-		if (enemy == null)
+		if (!EnemyComponentCache.TryGetMovement(other, out EnemyMovement enemy))
 			return;
 
 		//If the enemy already has a frost debuff attached, tell that frost debuff
@@ -126,10 +123,7 @@ public class FrostAttack : MonoBehaviour
 	//Called when an object leaves the arc mesh collider
 	void OnTriggerExit(Collider other)
 	{
-		//Try to get a reference to an EnemyMovement script from the object that hit the collider
-		EnemyMovement enemy = other.GetComponent<EnemyMovement> ();
-		//If there is no EnemyMovement script, then this isn't an enemy and we should leave the method
-		if (enemy == null)
+		if (!EnemyComponentCache.TryGetMovement(other, out EnemyMovement enemy))
 			return;
 
 		//If the enemy already has a frost debuff attached, tell that frost debuff

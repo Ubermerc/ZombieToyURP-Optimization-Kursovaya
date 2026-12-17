@@ -40,8 +40,8 @@ public class EnemyMovement : MonoBehaviour
 		//Enabled the nav mesh agent
 		navMeshAgent.enabled = true;
 		isRunningAway = false;
-		//Start the ChasePlayer coroutine
-		StartCoroutine("ChasePlayer");
+		//Start the ChasePlayer coroutine without string reflection
+		StartCoroutine(ChasePlayer());
 	}
 
 	//This coroutine updates the navmesh agent to chase the player

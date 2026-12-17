@@ -34,7 +34,7 @@ public class Countdown : MonoBehaviour
 		slider.maxValue = cooldown;
 		slider.value = cooldown;
 		//Start the UpdateCountdownBar() coroutine
-		StartCoroutine("UpdateCountdownBar");
+		StartCoroutine(UpdateCountdownBar());
 	}
 
 	//This coroutine reduces the value of the slider so the player can see when their attack will be ready

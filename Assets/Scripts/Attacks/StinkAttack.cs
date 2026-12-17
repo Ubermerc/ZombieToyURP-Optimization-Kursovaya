@@ -6,6 +6,7 @@ using UnityEngine;
 
 public class StinkAttack : MonoBehaviour
 {
+	static readonly int TintColorId = Shader.PropertyToID("_TintColor");
 	[Header("Weapon Specs")]
 	public float Cooldown = 5f;								//Cooldown of the attack
 
@@ -23,6 +24,16 @@ public class StinkAttack : MonoBehaviour
 	float timeOfLastAttack = -10f;							//The time when the attack was last made, initialized with a dummy value
 	Vector3 targetPosition;									//The position of a target
 	bool inRange = false;									//Is the target in range of the attack?
+	float rangeSqr;
+	MaterialPropertyBlock propBlock;
+	Color lastTintColor;
+	bool hasTintColor;
+
+	void Awake()
+	{
+		rangeSqr = range * range;
+		propBlock = new MaterialPropertyBlock();
+	}
 
 	//Called from PlayerAttack script
 	public void Fire()
@@ -42,10 +53,8 @@ public class StinkAttack : MonoBehaviour
 
 		//Grab the current position of the mouse
 		targetPosition = MouseLocation.Instance.MousePosition;
-		//Find the distance between the mouse and the player
-		float distance = Vector3.Distance(targetPosition, transform.position);
-		//If the distance is smaller than the range, then the attack is in range
-		if (distance <= range)
+		//Compare squared distance to avoid per-frame sqrt
+		if ((targetPosition - transform.position).sqrMagnitude <= rangeSqr)
 			inRange = true;
 
 		UpdateReticule();
@@ -57,15 +66,22 @@ public class StinkAttack : MonoBehaviour
 		//Place the reticule where the mouse is
 		targetReticule.transform.position = targetPosition;
 
-		//If the attack isn't in range, set invalid tint
+		Color desiredTint;
 		if (!inRange)
-			targetReticule.material.SetColor("_TintColor", invalidTargetTint);
-		//If attack is on cooldown, set not ready tint
+			desiredTint = invalidTargetTint;
 		else if (timeOfLastAttack + Cooldown > Time.time)
-			targetReticule.material.SetColor("_TintColor", notReadyTint);
-		//Otherwise, set ready tint
+			desiredTint = notReadyTint;
 		else
-			targetReticule.material.SetColor("_TintColor", readyTint);
+			desiredTint = readyTint;
+
+		if (!hasTintColor || desiredTint != lastTintColor)
+		{
+			lastTintColor = desiredTint;
+			hasTintColor = true;
+			targetReticule.GetPropertyBlock(propBlock);
+			propBlock.SetColor(TintColorId, desiredTint);
+			targetReticule.SetPropertyBlock(propBlock);
+		}
 	}
 
 	//This method launches the projectile

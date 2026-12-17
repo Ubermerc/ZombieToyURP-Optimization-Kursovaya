@@ -6,6 +6,7 @@ using UnityEngine;
 
 public class SlimeAttack : MonoBehaviour
 {
+	static readonly int TintColorId = Shader.PropertyToID("_TintColor");
 	[Header("Weapon Specs")]
 	public float Cooldown = 3.5f;							//Cooldown of the attack
 
@@ -23,7 +24,14 @@ public class SlimeAttack : MonoBehaviour
 	float timeOfLastAttack = -10f;							//The time when the attack was last made, initialized with a dummy value
 	Transform target = null;								//The target of the attack
 	Vector3 targetPosition;									//The position of a target
-	Collider[] testColliders;								//An array for storing a collection of colliders
+	MaterialPropertyBlock propBlock;
+	Color lastTintColor;
+	bool hasTintColor;
+
+	void Awake()
+	{
+		propBlock = new MaterialPropertyBlock();
+	}
 
 	//Called from PlayerAttack script. This attack is not void like other
 	//attacks and will instead let the PlayerAttack script know if it was successful
@@ -67,15 +75,22 @@ public class SlimeAttack : MonoBehaviour
 		else
 			targetReticule.transform.position = targetPosition;
 
-		//If there is no target, set the invalid tint
+		Color desiredTint;
 		if (target == null)
-			targetReticule.material.SetColor("_TintColor", invalidTargetTint);
-		//If there is a target but the attack in on cooldown, set the not ready tint
+			desiredTint = invalidTargetTint;
 		else if (timeOfLastAttack + Cooldown > Time.time)
-			targetReticule.material.SetColor("_TintColor", notReadyTint);
-		//Otherwise, the reticule should be set to the ready tint
+			desiredTint = notReadyTint;
 		else
-			targetReticule.material.SetColor("_TintColor", readyTint);
+			desiredTint = readyTint;
+
+		if (!hasTintColor || desiredTint != lastTintColor)
+		{
+			lastTintColor = desiredTint;
+			hasTintColor = true;
+			targetReticule.GetPropertyBlock(propBlock);
+			propBlock.SetColor(TintColorId, desiredTint);
+			targetReticule.SetPropertyBlock(propBlock);
+		}
 	}
 
 	//This method launches a "seeking" projectile at the targetted enemy

@@ -27,16 +27,16 @@ public class SlimeDebuff : MonoBehaviour
 	{
 		//Set the targetAttack variable to the provided enemy
 		targetAttack = enemy;
-		//Get a reference to the enemy's health
-		targetHealth = targetAttack.GetComponent<EnemyHealth>();
+		//Get a cached reference to the enemy's health
+		EnemyComponentCache.TryGetHealth(targetAttack.transform, out targetHealth);
 		//Tell the enemy about this debuff
 		targetAttack.SlimeDebuff = this;
 		//Nest this debuff to the enemy (so it follows the enemy around)
 		transform.parent = targetAttack.transform;
 		//Center this debuff on the enemy, except move it slightly up
 		transform.localPosition = new Vector3(0f, 1f, 0f);
-		//Start attacking the enemy
-		StartCoroutine("AttackEnemy");
+		//Start attacking the enemy without string reflection
+		StartCoroutine(AttackEnemy());
 	}
 
 	//Releases the enemy after the appropriate amount of time

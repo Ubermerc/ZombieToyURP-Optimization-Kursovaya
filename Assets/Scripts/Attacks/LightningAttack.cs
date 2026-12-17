@@ -33,10 +33,8 @@ public class LightningAttack : MonoBehaviour
 			lightningHit.Play();
 			//...then set the end point of the lightning bolt..
 			lightningBolt.EndPoint = hit.point;
-			//...then try to get a reference to an EnemyHealth script...
-			EnemyHealth enemyHealth = hit.collider.GetComponent<EnemyHealth>();
-			//...if the script exists...
-			if (enemyHealth != null)
+			//...then try to get a cached EnemyHealth reference without GetComponent...
+			if (EnemyComponentCache.TryGetHealth(hit.collider, out EnemyHealth enemyHealth))
 			{	
 				//...tell the enemy to take damage
 				enemyHealth.TakeDamage(damage);

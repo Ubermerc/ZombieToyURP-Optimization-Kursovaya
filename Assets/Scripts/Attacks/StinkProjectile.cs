@@ -32,7 +32,7 @@ public class StinkProjectile : MonoBehaviour
 		startPoint = start;
 		endPoint = end;
 		//Start the FollowPath() coroutine
-		StartCoroutine("FollowPath");
+		StartCoroutine(FollowPath());
 	}
 
 	//This coroutine controls the stink projectile while it travels to its destination

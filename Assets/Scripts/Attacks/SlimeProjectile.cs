@@ -15,6 +15,12 @@ public class SlimeProjectile : MonoBehaviour
 
 	Transform attackTarget;							//The target of this projectile
 	bool isFlying;									//Is the proctile currently traveling?
+	float projectileRadiusSqr;
+
+	void Awake()
+	{
+		projectileRadiusSqr = projectileRadius * projectileRadius;
+	}
 
 	//When this game object in enabled, reset isFlying to false
 	void OnEnable()
@@ -38,13 +44,16 @@ public class SlimeProjectile : MonoBehaviour
 
 		//If projectile has no target (maybe the enemy died while it was traveling) disable this projectile
 		if(attackTarget == null)
+		{
 			gameObject.SetActive(false);
+			return;
+		}
 		//Turn the projectile to face the target
 		transform.LookAt(attackTarget);
 		//Move towards the target
 		transform.Translate(0f, 0f, speed * Time.deltaTime);
-		//If the projectile is in range of the target, explode!
-		if (Vector3.Distance(transform.position, attackTarget.position) <= projectileRadius)
+		//If the projectile is in range of the target, explode (avoiding sqrt)
+		if ((transform.position - attackTarget.position).sqrMagnitude <= projectileRadiusSqr)
 			Explode();
 	}
 
@@ -57,10 +66,8 @@ public class SlimeProjectile : MonoBehaviour
 		slimeHit.transform.position = attackTarget.position;
 		//Play the slime hit effect
 		slimeHit.Play();
-		//Get a reference to the enemy attack script
-		EnemyAttack enemy = attackTarget.GetComponent<EnemyAttack>();
-		//If an EnemyAttack script exists on the target...
-		if (enemy != null)
+		//Get a cached reference to the enemy attack script
+		if (EnemyComponentCache.TryGetAttack(attackTarget, out EnemyAttack enemy))
 		{
 			//...activate the slime debuff and attach it to the enemy
 			slimeDebuff.gameObject.SetActive(true);

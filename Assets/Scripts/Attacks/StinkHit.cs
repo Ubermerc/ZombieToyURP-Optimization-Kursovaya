@@ -1,51 +1,64 @@
 ﻿//This script handles the stink hit "splash" attack (splash attack is a term meaning the attack hits all enemies in a radius, or "splashes" all over an area). The splash hit
 //will play a graphical effect and cause enemies in the area to go running from the player.
 
+using System.Collections;
 using UnityEngine;
 
 public class StinkHit : MonoBehaviour
 {
+	const int MaxHitEnemies = 32;
+
 	[SerializeField] float explosionRadius = 3f;	//Radius of the explosion
 	[SerializeField] float explosionDuration = 4f;	//How long the explosion effect plays
 	[SerializeField] LayerMask whatIsShootable;		//LayerMask determining what this explosion can effectr
 
-	Collider[] enemiesHit;							//An array holding a collection of enemy colliders
+	readonly Collider[] enemiesHit = new Collider[MaxHitEnemies];
+	readonly EnemyMovement[] affectedEnemies = new EnemyMovement[MaxHitEnemies];
+	int affectedCount;
+	WaitForSeconds explosionDelay;
 
-	//When this game object is enabled, it immediately explodes
-	void OnEnable()
+	void Awake()
 	{
-		//Create a Physics.OverlapSphere which tests the volume of a sphere for any colliders. Like a raycast, this
-		//can be set to only find colliders on certain layers. The colliders hit are stored in our enemiesHit array
-		enemiesHit = Physics.OverlapSphere(transform.position, explosionRadius, whatIsShootable);
-		//Loop through the array of enemy colliders
-		for (int i = 0; i < enemiesHit.Length; i++)
-		{
-			//try to get a reference to an EnemyMovement script off of the colliders
-			EnemyMovement enemyMovement = enemiesHit[i].GetComponent<EnemyMovement>();
-
-			//If the EnemyMovement script exists, tell the enemy to run away
-			if (enemyMovement != null)
-				enemyMovement.Runaway();
-		}
-
-		//Call the StopExploding() method after a set period of time
-		Invoke("StopExploding", explosionDuration);
+		explosionDelay = new WaitForSeconds(explosionDuration);
 	}
 
-	//This method tells enemies that were hit to stop running away
+	//When this game object is enabled, it immediately explodes using NonAlloc physics and cached components
+	void OnEnable()
+	{
+		int hitCount = Physics.OverlapSphereNonAlloc(transform.position, explosionRadius, enemiesHit, whatIsShootable);
+		affectedCount = 0;
+
+		for (int i = 0; i < hitCount; i++)
+		{
+			if (EnemyComponentCache.TryGetMovement(enemiesHit[i], out EnemyMovement enemyMovement))
+			{
+				enemyMovement.Runaway();
+				affectedEnemies[affectedCount++] = enemyMovement;
+			}
+			enemiesHit[i] = null;
+		}
+
+		StartCoroutine(StopExplodingAfterDelay());
+	}
+
+	IEnumerator StopExplodingAfterDelay()
+	{
+		yield return explosionDelay;
+		StopExploding();
+	}
+
+	//This method tells enemies that were hit to stop running away without repeat GetComponent calls
 	void StopExploding()
 	{
-		//Loop through the array of enemy colliders
-		for (int i = 0; i < enemiesHit.Length; i++)
+		for (int i = 0; i < affectedCount; i++)
 		{
-			//try to get a reference to an EnemyMovement script off of the colliders
-			EnemyMovement enemyMovement = enemiesHit[i].GetComponent<EnemyMovement>();
-
-			//If the EnemyMovement script exists, tell the enemy to come back
-			if (enemyMovement != null)
-				enemyMovement.ComeBack();
+			if (affectedEnemies[i] != null)
+			{
+				affectedEnemies[i].ComeBack();
+				affectedEnemies[i] = null;
+			}
 		}
-		//Turn this game object off
+		affectedCount = 0;
 		gameObject.SetActive(false);
 	}
 }

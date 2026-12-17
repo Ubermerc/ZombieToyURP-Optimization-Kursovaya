@@ -25,13 +25,17 @@ public class MouseLocation : MonoBehaviour
 	RaycastHit hit;									//A RaycastHit which will store information about a raycast
 	Vector2 screenPosition;							//Where the mouse is on the screen
 	bool isTouchAiming;								//Are we using touch to aim? This will be used if we are on a mobile device
+	Camera mainCamera;
 
 	void Awake()
 	{
 		//This is a common approach to handling a class with a reference to itself.
 		//If instance variable doesn't exist, assign this object to it
 		if (Instance == null)
+		{
 			Instance = this;
+			mainCamera = Camera.main;
+		}
 		//Otherwise, if the instance variable does exist, but it isn't this object, destroy this object.
 		//This is useful so that we cannot have more than one MouseLocation object in a scene at a time.
 		else if (Instance != this)
@@ -55,9 +59,15 @@ public class MouseLocation : MonoBehaviour
 				screenPosition = Input.mousePosition;
 		#endif
 
-		//Create a ray that extends from the main camera, through the mouse's position on the screen
-		//into the scene
-		mouseRay = Camera.main.ScreenPointToRay(screenPosition);
+		if (mainCamera == null)
+		{
+			mainCamera = Camera.main;
+			if (mainCamera == null)
+				return;
+		}
+
+		//Create a ray from the cached main camera instead of calling Camera.main every frame
+		mouseRay = mainCamera.ScreenPointToRay(screenPosition);
 
 		//If the ray from our camera hits something that is ground...
 		if (Physics.Raycast(mouseRay, out hit, 100f, whatIsGround))
