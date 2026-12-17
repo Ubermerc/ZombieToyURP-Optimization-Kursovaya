@@ -155,12 +155,21 @@ public class GameManager : MonoBehaviour
 		allyManager.UnSummonAlly();
 	}
 
-	//This method reloads the scene after the player has been defeated
+	//This method asynchronously reloads the scene after the player has been defeated
 	void ReloadScene()
 	{
-		//Get a reference to the current scene
+		StartCoroutine(ReloadSceneAsync());
+	}
+
+	IEnumerator ReloadSceneAsync()
+	{
 		Scene currentScene = SceneManager.GetActiveScene();
-		//Tell the SceneManager to load the current scene (which reloads it)
-		SceneManager.LoadScene(currentScene.buildIndex);
+		AsyncOperation unloadOp = Resources.UnloadUnusedAssets();
+		if (unloadOp != null)
+			yield return unloadOp;
+
+		AsyncOperation loadOp = SceneManager.LoadSceneAsync(currentScene.buildIndex);
+		while (loadOp != null && !loadOp.isDone)
+			yield return null;
 	}
 }
