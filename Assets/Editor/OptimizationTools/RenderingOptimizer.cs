@@ -23,6 +23,7 @@ namespace OptimizationTools
 		public static void RunPostProcessingOnly()
 		{
 			OptimizePostProcessing();
+			OptimizeMainCamera();
 			UniversalRenderPipelineAsset pcRp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
 			if (pcRp != null)
 			{
@@ -35,7 +36,37 @@ namespace OptimizationTools
 			}
 			AssetDatabase.SaveAssets();
 			AssetDatabase.Refresh();
-			Debug.Log("[RenderingOptimizer] Completed post-processing & render scale pass.");
+			Debug.Log("[RenderingOptimizer] Completed post-processing, camera AA, and render scale pass.");
+		}
+
+		static void OptimizeMainCamera()
+		{
+			var scene = EditorSceneManager.OpenScene("Assets/Scenes/Main.unity", OpenSceneMode.Single);
+			Camera[] cams = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+			foreach (Camera cam in cams)
+			{
+				var uac = cam.GetComponent<UniversalAdditionalCameraData>();
+				if (uac != null)
+				{
+					// Switch TAA (requires expensive MotionVectors pass + history RenderTextures) -> FXAA
+					uac.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+					uac.antialiasingQuality = AntialiasingQuality.Low;
+					uac.allowXRRendering = false;
+					EditorUtility.SetDirty(uac);
+					Debug.Log($"[RenderingOptimizer] Switched camera '{cam.name}' from TAA to FXAA and disabled XR rendering.");
+				}
+			}
+			EditorSceneManager.SaveScene(scene);
+
+			// Also disable MotionBlur in DefaultVolumeProfile if active
+			VolumeProfile defProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/DefaultVolumeProfile.asset");
+			if (defProfile != null && defProfile.TryGet<MotionBlur>(out var mb) && mb.active)
+			{
+				mb.active = false;
+				EditorUtility.SetDirty(mb);
+				EditorUtility.SetDirty(defProfile);
+				Debug.Log("[RenderingOptimizer] Disabled MotionBlur in DefaultVolumeProfile.asset.");
+			}
 		}
 
 		static void OptimizePostProcessing()
